@@ -31,6 +31,18 @@ int offsetX = 0;
 int offsetY = 0;
 unsigned long nextBlinkTime = 0;
 unsigned long nextLookTime  = 0;
+enum Mood {
+  MOOD_IDLE,
+  MOOD_HAPPY,
+  MOOD_SLEEPY,
+  MOOD_CURIOUS
+};
+Mood currentMood = MOOD_IDLE;
+void setMood(Mood m) {
+  currentMood = m;
+  Serial.print("MOOD: ");
+  Serial.println(m);
+}
 
 void drawEyes(int h, int ox, int oy) {
   // Clear only the eye zone to keep animations snappy
