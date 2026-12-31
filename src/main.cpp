@@ -102,6 +102,12 @@ if (now - lastPing >= 2000) {
   lastPing = now;
   Serial.println("ALIVE");
 }
+static unsigned long lastMoodChange = 0;
+if (now - lastMoodChange >= 8000) {
+  lastMoodChange = now;
+  int nextMood = (currentMood + 1) % 4;
+  setMood((Mood)nextMood);
+}
 
   if (now >= nextBlinkTime) {
     blink();
