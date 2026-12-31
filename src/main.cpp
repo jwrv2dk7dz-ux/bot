@@ -13,7 +13,7 @@
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_CS, LCD_SCK, LCD_D0, LCD_D1, LCD_D2, LCD_D3
 );
-Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, false /* IPS */, 466, 466);
+Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, 466, 466);
 
 // Colours (RGB565)
 const uint16_t COLOR_BG  = 0x0000; // Pure AMOLED black
@@ -85,6 +85,11 @@ void setup() {
 
 void loop() {
   unsigned long now = millis();
+  static unsigned long lastPing = 0;
+if (now - lastPing >= 2000) {
+  lastPing = now;
+  Serial.println("ALIVE");
+}
 
   if (now >= nextBlinkTime) {
     blink();
