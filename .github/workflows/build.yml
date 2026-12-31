@@ -18,7 +18,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install PlatformIO
-        run: pip install --upgrade platformio
+        run: pip install --upgrade platformio esptool
 
       - name: Build Firmware
         run: pio run
