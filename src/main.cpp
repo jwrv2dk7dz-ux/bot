@@ -1,0 +1,99 @@
+#include <Arduino.h>
+#include <Arduino_GFX_Library.h>
+
+// Standard Waveshare ESP32-S3-Touch-AMOLED-1.75 (CO5300 QSPI) pins
+#define LCD_CS   12
+#define LCD_SCK  38
+#define LCD_D0   4
+#define LCD_D1   5
+#define LCD_D2   6
+#define LCD_D3   7
+#define LCD_RST  39
+
+Arduino_DataBus *bus = new Arduino_ESP32QSPI(
+  LCD_CS, LCD_SCK, LCD_D0, LCD_D1, LCD_D2, LCD_D3
+);
+Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, false /* IPS */, 466, 466);
+
+// Colours (RGB565)
+const uint16_t COLOR_BG  = 0x0000; // Pure AMOLED black
+const uint16_t COLOR_EYE = 0x5FE8; // Soft bright mint/green like your sketch
+
+// Eye geometry
+int eyeWidth  = 84;
+int eyeHeight = 110;
+int eyeRadius = 26;
+int leftEyeX  = 155;
+int rightEyeX = 311;
+int baseEyeY  = 215;
+
+int offsetX = 0;
+int offsetY = 0;
+unsigned long nextBlinkTime = 0;
+unsigned long nextLookTime  = 0;
+
+void drawEyes(int h, int ox, int oy) {
+  // Clear only the eye zone to keep animations snappy
+  gfx->fillRect(60, 120, 346, 200, COLOR_BG);
+
+  int topY = baseEyeY - (h / 2) + oy;
+  if (h <= 12) {
+    // Closed blink line
+    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+  } else {
+    // Open curious eyes
+    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+  }
+}
+
+void blink() {
+  for (int h = eyeHeight; h >= 10; h -= 20) {
+    drawEyes(h, offsetX, offsetY);
+    delay(12);
+  }
+  delay(60);
+  for (int h = 10; h <= eyeHeight; h += 20) {
+    drawEyes(h, offsetX, offsetY);
+    delay(12);
+  }
+  drawEyes(eyeHeight, offsetX, offsetY);
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+
+  if (!gfx->begin()) {
+    Serial.println("Display init failed!");
+  }
+  gfx->fillScreen(COLOR_BG);
+
+  // Cute little smile arc / chevron from your sketch
+  gfx->drawLine(205, 315, 233, 342, COLOR_EYE);
+  gfx->drawLine(206, 315, 234, 342, COLOR_EYE);
+  gfx->drawLine(233, 342, 261, 315, COLOR_EYE);
+  gfx->drawLine(232, 342, 260, 315, COLOR_EYE);
+
+  drawEyes(eyeHeight, 0, 0);
+  randomSeed(analogRead(1));
+  nextBlinkTime = millis() + 2500;
+  nextLookTime  = millis() + 3500;
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  if (now >= nextBlinkTime) {
+    blink();
+    nextBlinkTime = now + random(2500, 6000);
+  }
+
+  if (now >= nextLookTime) {
+    offsetX = random(-22, 23);
+    offsetY = random(-15, 16);
+    drawEyes(eyeHeight, offsetX, offsetY);
+    nextLookTime = now + random(2000, 4500);
+  }
+}
