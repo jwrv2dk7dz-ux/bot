@@ -63,7 +63,7 @@ void blink() {
 
 void setup() {
   Serial.begin(115200);
-  serial.println("DESKTOP_BOOT")
+  Serial.println("DESKTOP_BOOT")
   delay(200);
 
   if (!gfx->begin()) {
