@@ -13,7 +13,7 @@
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_CS, LCD_SCK, LCD_D0, LCD_D1, LCD_D2, LCD_D3
 );
-Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 3 /* rotation */, 466, 466, 0, 0, 0, 0);
+Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, 466, 466, 0, 0, 0, 0);
 Arduino_GFX *canvas = new Arduino_Canvas(466, 466, gfx, 0, 0, 0);
 
 
