@@ -40,6 +40,15 @@ enum Mood {
   MOOD_CURIOUS
 };
 Mood currentMood = MOOD_IDLE;
+
+enum AppMode {
+  MODE_COMPANION,
+  MODE_FOCUS,
+  MODE_STATUS
+};
+
+AppMode currentMode = MODE_COMPANION;
+
 enum BlinkState {
   BLINK_IDLE,
   BLINK_CLOSING,
@@ -162,14 +171,23 @@ if (now - lastPing >= 2000) {
   lastPing = now;
   Serial.println("ALIVE");
 }
-static unsigned long lastMoodChange = 0;
-if (now - lastMoodChange >= 8000) {
-  lastMoodChange = now;
-  int nextMood = (currentMood + 1) % 4;
-  setMood((Mood)nextMood);
-}
 
-    updateBlink();
+
+  switch (currentMode) {
+    case MODE_COMPANION: {
+      static unsigned long lastMoodChange = 0;
+      if (now - lastMoodChange >= 8000) {
+        lastMoodChange = now;
+        int nextMood = (currentMood + 1) % 4;
+        setMood((Mood)nextMood);
+      }
+      updateBlink();
+      break;
+    }
+    case MODE_FOCUS:
+    case MODE_STATUS:
+      break;
+  }
   
 
   if (now >= nextLookTime) {
