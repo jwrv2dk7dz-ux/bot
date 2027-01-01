@@ -1,12 +1,13 @@
 #pragma once
 #include <Arduino.h>
 #include <Wire.h>
-#include <driver/i2s.h>
+#include <ESP_I2S.h>
 #include <math.h>
 
 // IO16 stays free for your button: the codec clock is on IO42
 #define AUDIO_RATE 16000
 #define PA_PIN 46
+I2SClass i2s;
 const float CHIRP_VOLUME = 6000;  // up to 32000
 
 void codecWrite(uint8_t addr, const uint8_t pairs[][2], int n) {
@@ -20,26 +21,12 @@ void codecWrite(uint8_t addr, const uint8_t pairs[][2], int n) {
 }
 
 void audioBegin() {
-  i2s_config_t cfg = {};
-  cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX | I2S_MODE_RX);
-  cfg.sample_rate = AUDIO_RATE;
-  cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
-  cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
-  cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-  cfg.dma_buf_count = 8;
-  cfg.dma_buf_len = 256;
-  cfg.use_apll = false;
-  cfg.tx_desc_auto_clear = true;
-  cfg.fixed_mclk = AUDIO_RATE * 256;
-  i2s_driver_install(I2S_NUM_0, &cfg, 0, NULL);
-
-  i2s_pin_config_t pins = {};
-  pins.mck_io_num = 42;
-  pins.bck_io_num = 9;
-  pins.ws_io_num = 45;
-  pins.data_out_num = 8;
-  pins.data_in_num = 10;
-  i2s_set_pin(I2S_NUM_0, &pins);
+  i2s.setPins(9, 45, 8, 10, 42);  // bclk, ws, out to speaker, in from mics, mclk
+  if (!i2s.begin(I2S_MODE_STD, AUDIO_RATE, I2S_DATA_BIT_WIDTH_16BIT,
+                 I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) {
+    Serial.println("I2S failed to start");
+    return;
+  }
 
   // speaker codec (ES8311)
   static const uint8_t spkReset[][2] = {{0x00, 0x1F}};
@@ -77,8 +64,7 @@ void sweep(float from, float to, int ms) {
       int16_t s = sinf(phase) * CHIRP_VOLUME * sinf(PI * t);  // soft edges
       buf[2 * i] = buf[2 * i + 1] = s;
     }
-    size_t written;
-    i2s_write(I2S_NUM_0, buf, n * 4, &written, portMAX_DELAY);
+    i2s.write((const uint8_t *)buf, n * 4);
   }
 }
 
@@ -91,12 +77,7 @@ void micBars(int *bars) {
   static int16_t buf[1024];
   static float loudest = 400;
   const float freqs[9] = {100, 180, 300, 500, 800, 1300, 2100, 3400, 5500};
-  size_t got = 0;
-  for (int i = 0; i < 8; i++) {  // skip to recent sound
-    i2s_read(I2S_NUM_0, buf, sizeof(buf), &got, 0);
-    if (got < sizeof(buf)) break;
-  }
-  i2s_read(I2S_NUM_0, buf, sizeof(buf), &got, pdMS_TO_TICKS(50));
+  size_t got = i2s.readBytes((char *)buf, sizeof(buf));
   int n = got / 4;
   if (n == 0) return;
 
