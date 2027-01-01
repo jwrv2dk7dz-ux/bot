@@ -14,6 +14,7 @@ const int leftEyeX  = 155;
 const int rightEyeX = 311;
 const int baseEyeY  = 215;
 
+uint16_t eyeColour = COLOR_EYE;
 int offsetX = 0, offsetY = 0;
 
 enum Mood { MOOD_IDLE, MOOD_HAPPY, MOOD_SLEEPY, MOOD_CURIOUS };
@@ -33,11 +34,11 @@ void drawEyes(int h, int ox, int oy) {
 
   if (h <= 12) {
     int blinkY = baseEyeY + oy - 4;
-    canvas->fillRoundRect(blinkY, leftX, 8, eyeWidth, 4, COLOR_EYE);
-    canvas->fillRoundRect(blinkY, rightX, 8, eyeWidth, 4, COLOR_EYE);
+    canvas->fillRoundRect(blinkY, leftX, 8, eyeWidth, 4, eyeColour);
+    canvas->fillRoundRect(blinkY, rightX, 8, eyeWidth, 4, eyeColour);
   } else {
-    canvas->fillRoundRect(topY, leftX, h, eyeWidth, eyeRadius, COLOR_EYE);
-    canvas->fillRoundRect(topY, rightX, h, eyeWidth, eyeRadius, COLOR_EYE);
+    canvas->fillRoundRect(topY, leftX, h, eyeWidth, eyeRadius, eyeColour);
+    canvas->fillRoundRect(topY, rightX, h, eyeWidth, eyeRadius, eyeColour);
   }
   canvas->flush();
 }

@@ -11,7 +11,6 @@ const char *focusLabels[] = {"15m", "30m", "45m", "1h"};
 int focusChoice = 0;
 unsigned long focusStartedAt = 0;
 long focusShown = -1;
-const uint16_t COLOR_RED = 0xF800, COLOR_GREY = 0x4208;
 
 // With rotation 1, x/y below are exactly as you see the screen
 void label(int cx, int cy, const char *text, int size, uint16_t colour) {
@@ -33,28 +32,52 @@ void drawPicker() {
     else canvas->drawRoundRect(cx - 60, cy - 35, 120, 70, 16, COLOR_EYE);
     label(cx, cy, focusLabels[i], 4, on ? COLOR_BG : COLOR_EYE);
   }
-  canvas->fillRoundRect(133, 310, 200, 70, 24, COLOR_RED);
-  label(233, 345, "START", 5, 0xFFFF);
+  canvas->fillRoundRect(133, 310, 200, 70, 24, COLOR_EYE);
+  label(233, 345, "START", 5, COLOR_BG);
   canvas->setRotation(0);
   canvas->flush();
 }
 
+// typing buddy: looks down, taps away at a little keyboard
 void drawRunning(unsigned long elapsed, unsigned long total) {
+  unsigned long now = millis();
   unsigned long left = (total - elapsed + 999) / 1000;
   char text[8];
   snprintf(text, sizeof(text), "%02lu:%02lu", left / 60, left % 60);
 
+  bool thinking = (now % 7000) > 5800;  // pauses now and then
+  bool blink = (now % 4300) < 160;
+  int look = thinking ? 0 : (int)((now / 600) % 3) * 8 - 8;
+  int step = (now / 180) % 2;
+
   canvas->setRotation(1);
   canvas->fillScreen(COLOR_BG);
-  label(233, 105, text, 6, COLOR_EYE);
+  label(233, 90, text, 5, COLOR_DIM);
+
   for (int cx : {leftEyeX, rightEyeX}) {
-    canvas->fillRoundRect(cx - 42, 196, 84, 110, 26, COLOR_EYE);
-    for (int t = 0; t < 8; t++)  // thick square frame
-      canvas->drawRect(cx - 62 + t, 184 + t, 124 - 2 * t, 134 - 2 * t, COLOR_RED);
+    int top = thinking ? 150 : 172;  // glances up while thinking
+    if (blink) canvas->fillRoundRect(cx - 42, top + 34, 84, 8, 4, COLOR_EYE);
+    else canvas->fillRoundRect(cx - 42 + look, top, 84, 76, 24, COLOR_EYE);
   }
-  canvas->fillRect(217, 235, 32, 8, COLOR_RED);  // bridge
-  canvas->drawRect(93, 360, 280, 20, COLOR_EYE);
-  canvas->fillRect(93, 360, (int)(280.0f * elapsed / total), 20, COLOR_EYE);
+
+  int lit = thinking ? -1 : (int)((now / 180) * 7 % 13);
+  for (int i = 0; i < 13; i++) {  // two rows of keys
+    int x = (i < 7) ? 111 + i * 36 : 129 + (i - 7) * 36;
+    int y = (i < 7) ? 310 : 340;
+    canvas->fillRoundRect(x, y, 30, 24, 6, i == lit ? COLOR_EYE : COLOR_DIM);
+  }
+  canvas->fillRoundRect(163, 370, 140, 22, 8, COLOR_DIM);  // space bar
+
+  int leftPaw = (!thinking && step) ? 300 : 286;
+  int rightPaw = (!thinking && !step) ? 300 : 286;
+  canvas->fillCircle(165, leftPaw, 18, COLOR_EYE);
+  canvas->fillCircle(301, rightPaw, 18, COLOR_EYE);
+
+  // progress arc along the bottom bezel, fills left to right
+  canvas->fillArc(233, 233, 228, 218, 30, 150, COLOR_DIM);
+  float done = (float)elapsed / total;
+  if (done > 0.005f) canvas->fillArc(233, 233, 228, 218, 150 - 120 * done, 150, COLOR_EYE);
+
   canvas->setRotation(0);
   canvas->flush();
 }
@@ -101,8 +124,8 @@ bool updateFocus(bool tap) {
     if (elapsed >= total) {
       focusState = DONE;
       drawDone();
-    } else if ((long)(elapsed / 1000) != focusShown) {
-      focusShown = elapsed / 1000;
+    } else if ((long)(elapsed / 180) != focusShown) {
+      focusShown = elapsed / 180;
       drawRunning(elapsed, total);
     }
   }

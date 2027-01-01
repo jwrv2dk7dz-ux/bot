@@ -11,6 +11,7 @@ bool weatherOverlay = false;  // drawn in a later stage
 void enterMode(AppMode m) {
   currentMode = m;
   Serial.printf("MODE: %d\n", (int)m);
+  eyeColour = (m == MODE_SLEEP) ? COLOR_SLEEP : COLOR_EYE;
   if (m == MODE_SLEEP) {
     currentMood = MOOD_IDLE;
     drawEyes(10, 0, 0);  // eyes shut
