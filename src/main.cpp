@@ -14,6 +14,7 @@ Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_CS, LCD_SCK, LCD_D0, LCD_D1, LCD_D2, LCD_D3
 );
 Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, 466, 466, 6, 0, 6, 0);
+Arduino_GFX *canvas = new Arduino_Canvas(466, 466, gfx, 0, 0, 0);
 
 
 // Colours (RGB565)
@@ -57,18 +58,20 @@ void drawEyes(int h, int ox, int oy) {
     ox += 14;
   }
 
-  // Clear the eye zone
-  gfx->fillRect(50, 110, 366, 195, COLOR_BG);
+  canvas->fillScreen(COLOR_BG);
 
   int topY = baseEyeY - (h / 2) + oy;
   if (h <= 12) {
-    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
-    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+    canvas->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+    canvas->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
   } else {
-    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
-    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+    canvas->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+    canvas->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
   }
+
+  canvas->flush();
 }
+
 
 void blink() {
   for (int h = eyeHeight; h >= 10; h -= 20) {
@@ -91,7 +94,10 @@ void setup() {
   if (!gfx->begin()) {
     Serial.println("Display init failed!");
   }
-  gfx->fillScreen(COLOR_BG);
+    canvas->begin();
+  canvas->fillScreen(COLOR_BG);
+  canvas->flush();
+
 
   drawEyes(eyeHeight, 0, 0);
   randomSeed(analogRead(1));
