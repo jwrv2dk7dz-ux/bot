@@ -1,5 +1,6 @@
 #pragma once
 #include "display.h"
+#include "audio.h"
 
 // x, y are as you see the screen (0,0 = top left)
 void dot(int x, int y, int r) { canvas->fillCircle(466 - y, x, r, COLOR_EYE); }
@@ -11,22 +12,21 @@ void happyEye(int cx) {
   }
 }
 
-const uint16_t RAINBOW[9] = {0xF800, 0xFC00, 0xFFE0, 0x87E0, 0x07E0,
-                             0x07FF, 0x041F, 0x781F, 0xF81F};
+int bars[9] = {10, 10, 10, 10, 10, 10, 10, 10, 10};
 
 void drawMusic() {
   canvas->fillScreen(COLOR_BG);
   happyEye(leftEyeX);
   happyEye(rightEyeX);
   for (int i = 0; i < 9; i++) {  // equaliser
-    int h = random(20, 100);
+    int h = bars[i];
     int x = 85 + i * 34;
-    canvas->fillRect(466 - 400, x, h, 24, RAINBOW[i]);
+    canvas->fillRect(466 - 400, x, h, 24, COLOR_PINK);
   }
   canvas->flush();
 }
 
 void updateMusic() {
   static unsigned long last = 0;
-  if (millis() - last >= 90) { last = millis(); drawMusic(); }
+  if (millis() - last >= 60) { last = millis(); micBars(bars); drawMusic(); }
 }

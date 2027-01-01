@@ -124,6 +124,7 @@ bool updateFocus(bool tap) {
     if (elapsed >= total) {
       focusState = DONE;
       drawDone();
+      chirpDone();
     } else if ((long)(elapsed / 180) != focusShown) {
       focusShown = elapsed / 180;
       drawRunning(elapsed, total);

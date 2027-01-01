@@ -23,6 +23,8 @@
 // Colours (RGB565)
 const uint16_t COLOR_BG  = 0x0000;
 const uint16_t COLOR_EYE   = 0x8CDC;  // muted lavender-blue
+const uint16_t COLOR_IDLE  = 0x5FE8;  // original green
+const uint16_t COLOR_PINK  = 0xFB56;
 const uint16_t COLOR_DIM   = 0x4AAD;  // slate, for clock and keyboard
 const uint16_t COLOR_SLEEP = 0x3B5F;  // blue
 

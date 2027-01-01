@@ -14,7 +14,7 @@ const int leftEyeX  = 155;
 const int rightEyeX = 311;
 const int baseEyeY  = 215;
 
-uint16_t eyeColour = COLOR_EYE;
+uint16_t eyeColour = COLOR_IDLE;
 int offsetX = 0, offsetY = 0;
 
 enum Mood { MOOD_IDLE, MOOD_HAPPY, MOOD_SLEEPY, MOOD_CURIOUS };

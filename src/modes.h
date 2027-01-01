@@ -9,9 +9,10 @@ AppMode currentMode = MODE_COMPANION;
 bool weatherOverlay = false;  // drawn in a later stage
 
 void enterMode(AppMode m) {
+  bool waking = currentMode == MODE_SLEEP && m != MODE_SLEEP;
   currentMode = m;
   Serial.printf("MODE: %d\n", (int)m);
-  eyeColour = (m == MODE_SLEEP) ? COLOR_SLEEP : COLOR_EYE;
+  eyeColour = (m == MODE_SLEEP) ? COLOR_SLEEP : COLOR_IDLE;
   if (m == MODE_SLEEP) {
     currentMood = MOOD_IDLE;
     drawEyes(10, 0, 0);  // eyes shut
@@ -22,6 +23,7 @@ void enterMode(AppMode m) {
   } else {
     resetEyes();
   }
+  if (waking) chirpWake();
 }
 
 void updateModes() {
