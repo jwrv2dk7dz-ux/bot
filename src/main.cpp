@@ -40,9 +40,21 @@ enum Mood {
   MOOD_CURIOUS
 };
 Mood currentMood = MOOD_IDLE;
+enum BlinkState {
+  BLINK_IDLE,
+  BLINK_CLOSING,
+  BLINK_HOLD,
+  BLINK_OPENING
+};
+
+BlinkState blinkState = BLINK_IDLE;
+unsigned long blinkStepTime = 0;
+int currentEyeHeight = 110; // matches eyeHeight (line 26)
+const int blinkStepMs = 12;
 
 const char* moodNames[] = {"IDLE", "HAPPY", "SLEEPY", "CURIOUS"};
 void drawEyes(int h, int ox, int oy);
+void updateBlink();
 void setMood(Mood m) {
   currentMood = m;
   Serial.print("MOOD: ");
@@ -57,7 +69,6 @@ void drawEyes(int h, int ox, int oy) {
     h = (int)(h * 0.9);
     ox += 14;
   }
-  oy +=20;
 
     canvas->fillScreen(COLOR_BG);
 
@@ -79,17 +90,51 @@ void drawEyes(int h, int ox, int oy) {
 }
 
 
-void blink() {
-  for (int h = eyeHeight; h >= 10; h -= 20) {
-    drawEyes(h, offsetX, offsetY);
-    delay(12);
+void updateBlink() {
+  unsigned long now = millis();
+
+  switch (blinkState) {
+    case BLINK_IDLE:
+      if (now >= nextBlinkTime) {
+        blinkState = BLINK_CLOSING;
+        blinkStepTime = now;
+      }
+      break;
+
+    case BLINK_CLOSING:
+      if (now - blinkStepTime >= blinkStepMs) {
+        blinkStepTime = now;
+        currentEyeHeight -= 20;
+        if (currentEyeHeight <= 10) {
+          currentEyeHeight = 10;
+          blinkState = BLINK_HOLD;
+        }
+        drawEyes(currentEyeHeight, offsetX, offsetY);
+      }
+      break;
+
+    case BLINK_HOLD:
+      if (now - blinkStepTime >= 60) {
+        blinkState = BLINK_OPENING;
+        blinkStepTime = now;
+      }
+      break;
+
+    case BLINK_OPENING:
+      if (now - blinkStepTime >= blinkStepMs) {
+        blinkStepTime = now;
+        currentEyeHeight += 20;
+        if (currentEyeHeight >= eyeHeight) {
+          currentEyeHeight = eyeHeight;
+          blinkState = BLINK_IDLE;
+          nextBlinkTime = now + random(2500, 6000);
+          drawEyes(eyeHeight, offsetX, offsetY);
+          break;
+        }
+        drawEyes(currentEyeHeight, offsetX, offsetY);
+      }
+      break;
   }
-  delay(60);
-  for (int h = 10; h <= eyeHeight; h += 20) {
-    drawEyes(h, offsetX, offsetY);
-    delay(12);
-  }
-  drawEyes(eyeHeight, offsetX, offsetY);
 }
 
 void setup() {
@@ -124,10 +169,9 @@ if (now - lastMoodChange >= 8000) {
   setMood((Mood)nextMood);
 }
 
-  if (now >= nextBlinkTime) {
-    blink();
-    nextBlinkTime = now + random(2500, 6000);
-  }
+    updateBlink();
+```[span_10](start_span)[span_10](end_span)[span_11](start_span)[span_11](end_span)
+  
 
   if (now >= nextLookTime) {
     offsetX = random(-22, 23);
