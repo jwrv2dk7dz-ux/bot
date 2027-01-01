@@ -91,10 +91,9 @@ void setup() {
   Serial.println("DESKTOP_BOOT");
   delay(200);
 
-  if (!gfx->begin()) {
+    if (!canvas->begin()) {
     Serial.println("Display init failed!");
   }
-    canvas->begin();
   canvas->fillScreen(COLOR_BG);
   canvas->flush();
 
