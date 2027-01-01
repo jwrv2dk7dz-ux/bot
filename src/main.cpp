@@ -49,6 +49,12 @@ void drawEyes(int h, int ox, int oy) {
   gfx->fillRect(60, 120, 346, 200, COLOR_BG);
 if (currentMood == MOOD_SLEEPY) h = h / 2;
 else if (currentMood == MOOD_HAPPY) h = (int)(h * 1.15);
+else if (currentMood == MOOD_CURIOUS) {
+  h = (int)(h * 0.9);
+  ox += 14;
+} else {
+  // MOOD_IDLE: keep baseline height and offset
+}
   
   int topY = baseEyeY - (h / 2) + oy;
   if (h <= 12) {
