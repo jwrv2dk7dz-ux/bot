@@ -9,7 +9,8 @@
 #define PA_PIN 46
 I2SClass i2s;
 bool silentMode = false;
-const float CHIRP_VOLUME = 6000;  // up to 32000
+float chirpVolume = 6000;  // set from the settings menu
+unsigned long lastSoundAt = 0;
 
 void codecWrite(uint8_t addr, const uint8_t pairs[][2], int n) {
   for (int i = 0; i < n; i++) {
@@ -63,11 +64,12 @@ void sweep(float from, float to, int ms) {
     for (int i = 0; i < n; i++, done++) {
       float t = (float)done / total;
       phase += 2 * PI * (from + (to - from) * t) / AUDIO_RATE;
-      int16_t s = sinf(phase) * CHIRP_VOLUME * sinf(PI * t);  // soft edges
+      int16_t s = sinf(phase) * chirpVolume * sinf(PI * t);  // soft edges
       buf[2 * i] = buf[2 * i + 1] = s;
     }
     i2s.write((const uint8_t *)buf, n * 4);
   }
+  lastSoundAt = millis();
 }
 
 void chirpStart() { sweep(600, 1200, 90); sweep(900, 1800, 90); sweep(1500, 2400, 120); }

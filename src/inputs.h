@@ -62,11 +62,13 @@ int buttonPresses() {
 // returns 0 nothing, 1 tap, 2 swipe (reported when the finger lifts)
 int tapX = 0, tapY = 0;
 bool tapHasPos = false;
+bool holdEnabled = false;  // only listen for a hold when petting makes sense
+bool fingerHeld = false;
 
 int touchGesture() {
   static bool active = false;
   static int startX, startY;
-  static unsigned long lastSeen = 0, lastPoll = 0;
+  static unsigned long lastSeen = 0, lastPoll = 0, startTime = 0;
   unsigned long now = millis();
   bool irq = touchFlag;
   if (!irq && (!active || now - lastPoll < 20)) return 0;
@@ -77,13 +79,18 @@ int touchGesture() {
   bool got = readTouch(x, y);
   if (!active) { active = true; tapHasPos = false; lastSeen = now; }
   if (got) {
-    if (!tapHasPos) { startX = x; startY = y; tapHasPos = true; }
+    if (!tapHasPos) { startX = x; startY = y; startTime = now; tapHasPos = true; }
     tapX = x; tapY = y; lastSeen = now;
+    if (holdEnabled && !fingerHeld && now - startTime > 600 && abs(x - startX) < 50 && abs(y - startY) < 50) {
+      fingerHeld = true;
+      return 3;
+    }
     return 0;
   }
   if (irq) lastSeen = now;
   if (now - lastSeen < 150) return 0;
   active = false;
+  if (fingerHeld) { fingerHeld = false; return 0; }
   bool swipe = tapHasPos && (abs(tapX - startX) > 90 || abs(tapY - startY) > 90);
   return swipe ? 2 : 1;
 }

@@ -6,10 +6,20 @@
 #include "settings.h"
 #include "dizzy.h"
 #include "animations.h"
+#include "extras.h"
 
-enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP, MODE_DIZZY, MODE_SETTINGS, MODE_ANIM };
+enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP, MODE_DIZZY, MODE_SETTINGS, MODE_ANIM, MODE_PET, MODE_STRETCH, MODE_STARTLE };
 AppMode currentMode = MODE_COMPANION;
 bool weatherOverlay = false;  // drawn in a later stage
+
+unsigned long lastActivity = 0, lastStretch = 0;
+const unsigned long DIM_AFTER_MS = 10 * 60000UL;
+
+// idle, or one of the short things he does while idle
+bool idleLike() {
+  return currentMode == MODE_COMPANION || currentMode == MODE_ANIM || currentMode == MODE_PET ||
+         currentMode == MODE_STRETCH || currentMode == MODE_STARTLE;
+}
 
 void enterMode(AppMode m) {
   AppMode from = currentMode;
@@ -22,6 +32,13 @@ void enterMode(AppMode m) {
     focusBegin();
   } else if (m == MODE_ANIM) {
     animBegin();
+  } else if (m == MODE_PET) {
+    petBegin();
+  } else if (m == MODE_STRETCH) {
+    stretchBegin();
+  } else if (m == MODE_STARTLE) {
+    extraStart = millis();
+    drawStartle();
   } else if (m == MODE_SETTINGS) {
     drawSettings();
   } else if (m == MODE_DIZZY) {
@@ -34,29 +51,44 @@ void enterMode(AppMode m) {
     resetEyes();
   }
   if (from == MODE_SLEEP && m != MODE_SLEEP) chirpWake();
-  else if (m == MODE_COMPANION && from != MODE_COMPANION && from != MODE_ANIM) chirpIdle();
+  else if (m == MODE_COMPANION && from != MODE_COMPANION && from != MODE_ANIM &&
+           from != MODE_PET && from != MODE_STRETCH && from != MODE_STARTLE) chirpIdle();
+  if (from == MODE_SLEEP) lastStretch = millis();
+  noiseQuietUntil = millis() + 1500;
   if (m == MODE_COMPANION) scheduleAnim();
 }
 
 void updateModes() {
+  holdEnabled = currentMode == MODE_COMPANION || currentMode == MODE_ANIM || currentMode == MODE_PET;
   int gesture = touchGesture();
   bool tap = gesture == 1;
   if (shaken()) {
-    if (currentMode == MODE_COMPANION || currentMode == MODE_ANIM) { enterMode(MODE_DIZZY); return; }
+    lastActivity = millis();
+    if (idleLike()) { enterMode(MODE_DIZZY); return; }
     if (currentMode == MODE_DIZZY) dizzyUntil = millis() + 2500;
   }
   int presses = buttonPresses();
+  if (gesture || presses) lastActivity = millis();
+  bool lively = currentMode == MODE_ANIM || currentMode == MODE_STRETCH || currentMode == MODE_PET;
+  applyBrightness(!lively && millis() - lastActivity > DIM_AFTER_MS);
   if (tiltedToSleep() && currentMode != MODE_SLEEP) { enterMode(MODE_SLEEP); return; }
 
   if (presses == 2 && currentMode != MODE_SLEEP) {
     enterMode(currentMode == MODE_MUSIC ? MODE_COMPANION : MODE_MUSIC);
     return;
   }
-  if (presses == 1 && (currentMode == MODE_COMPANION || currentMode == MODE_ANIM)) { enterMode(MODE_FOCUS); return; }
+  if (presses == 1 && idleLike()) { enterMode(MODE_FOCUS); return; }
 
   switch (currentMode) {
     case MODE_COMPANION:
       if (gesture == 2) { enterMode(MODE_SETTINGS); break; }
+      if (gesture == 3) { enterMode(MODE_PET); break; }
+      if (STRETCH_MINS[stretchChoice] && millis() - lastStretch >= STRETCH_MINS[stretchChoice] * 60000UL) {
+        lastStretch = millis();
+        enterMode(MODE_STRETCH);
+        break;
+      }
+      if (startleOn && !fingerHeld && loudNoise()) { enterMode(MODE_STARTLE); break; }
       if (tap) { weatherOverlay = !weatherOverlay; Serial.printf("WEATHER: %d\n", weatherOverlay); }
       updateCompanion();
       if (!nextAnim) scheduleAnim();
@@ -66,7 +98,23 @@ void updateModes() {
       if (updateFocus(tap)) enterMode(MODE_COMPANION);
       break;
     case MODE_ANIM:
+      if (gesture == 3) { enterMode(MODE_PET); break; }
       if (tap || updateAnim()) enterMode(MODE_COMPANION);
+      break;
+    case MODE_PET:
+      if (fingerHeld) {  // keep going while you stroke him
+        petUntil = millis() + 1500;
+        if (millis() - lastSoundAt > 1200) purr();
+        lastActivity = millis();
+      }
+      updateExtra(drawPet, 0xFFFFFFFFUL);
+      if ((long)(millis() - petUntil) >= 0) enterMode(MODE_COMPANION);
+      break;
+    case MODE_STRETCH:
+      if (tap || updateExtra(drawStretch, 8000)) enterMode(MODE_COMPANION);
+      break;
+    case MODE_STARTLE:
+      if (updateExtra(drawStartle, 950)) enterMode(MODE_COMPANION);
       break;
     case MODE_SLEEP:
       updateSleep();
