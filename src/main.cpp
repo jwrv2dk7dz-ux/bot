@@ -13,7 +13,8 @@
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_CS, LCD_SCK, LCD_D0, LCD_D1, LCD_D2, LCD_D3
 );
-Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, 466, 466);
+Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RST, 0 /* rotation */, 466, 466, 6, 0, 6, 0);
+
 
 // Colours (RGB565)
 const uint16_t COLOR_BG  = 0x0000; // Pure AMOLED black
@@ -38,23 +39,36 @@ enum Mood {
   MOOD_CURIOUS
 };
 Mood currentMood = MOOD_IDLE;
+
+const char* moodNames[] = {"IDLE", "HAPPY", "SLEEPY", "CURIOUS"};
 void setMood(Mood m) {
   currentMood = m;
   Serial.print("MOOD: ");
-  Serial.println(m);
+  Serial.println(moodNames[m]);
+  drawEyes(eyeHeight, offsetX, offsetY);
 }
 
 void drawEyes(int h, int ox, int oy) {
-  // Clear only the eye zone to keep animations snappy
-  gfx->fillRect(60, 120, 346, 200, COLOR_BG);
-if (currentMood == MOOD_SLEEPY) h = h / 2;
-else if (currentMood == MOOD_HAPPY) h = (int)(h * 1.15);
-else if (currentMood == MOOD_CURIOUS) {
-  h = (int)(h * 0.9);
-  ox += 14;
-} else {
-  // MOOD_IDLE: keep baseline height and offset
+  if (currentMood == MOOD_SLEEPY) h = h / 2;
+  else if (currentMood == MOOD_HAPPY) h = (int)(h * 1.15);
+  else if (currentMood == MOOD_CURIOUS) {
+    h = (int)(h * 0.9);
+    ox += 14;
+  }
+
+  // Clear the eye zone
+  gfx->fillRect(50, 110, 366, 195, COLOR_BG);
+
+  int topY = baseEyeY - (h / 2) + oy;
+  if (h <= 12) {
+    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+  } else {
+    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+  }
 }
+
   
   int topY = baseEyeY - (h / 2) + oy;
   if (h <= 12) {
@@ -90,12 +104,6 @@ void setup() {
     Serial.println("Display init failed!");
   }
   gfx->fillScreen(COLOR_BG);
-
-  // Cute little smile arc / chevron from your sketch
-  gfx->drawLine(205, 315, 233, 342, COLOR_EYE);
-  gfx->drawLine(206, 315, 234, 342, COLOR_EYE);
-  gfx->drawLine(233, 342, 261, 315, COLOR_EYE);
-  gfx->drawLine(232, 342, 260, 315, COLOR_EYE);
 
   drawEyes(eyeHeight, 0, 0);
   randomSeed(analogRead(1));
