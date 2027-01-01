@@ -8,6 +8,7 @@
 #define AUDIO_RATE 16000
 #define PA_PIN 46
 I2SClass i2s;
+bool silentMode = false;
 const float CHIRP_VOLUME = 6000;  // up to 32000
 
 void codecWrite(uint8_t addr, const uint8_t pairs[][2], int n) {
@@ -53,6 +54,7 @@ void audioBegin() {
 
 // a short swooping beep from one pitch to another
 void sweep(float from, float to, int ms) {
+  if (silentMode) return;
   int16_t buf[256];
   int total = AUDIO_RATE * ms / 1000;
   float phase = 0;
@@ -70,6 +72,8 @@ void sweep(float from, float to, int ms) {
 
 void chirpStart() { sweep(600, 1200, 90); sweep(900, 1800, 90); sweep(1500, 2400, 120); }
 void chirpWake()  { sweep(500, 900, 120); sweep(1100, 2000, 100); }
+void chirpIdle()  { sweep(1600, 1100, 80); sweep(1100, 1500, 70); }
+void chirpDizzy() { for (int i = 0; i < 3; i++) { sweep(1200 - i * 200, 700 - i * 100, 110); sweep(700 - i * 100, 1100 - i * 200, 110); } }
 void chirpDone()  { for (int i = 0; i < 3; i++) { sweep(1400, 2200, 100); sweep(2200, 1600, 100); sweep(0, 0, 90); } }
 
 // fills nine bar heights (10 to 110) from what the mics hear, low to high pitch

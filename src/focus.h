@@ -102,7 +102,8 @@ bool updateFocus(bool tap) {
   if (focusState == PICKING) {
     if (!tap) return false;
     int x, y;
-    bool got = readTouch(x, y);
+    bool got = tapHasPos;
+    x = tapX; y = tapY;
     if (got) Serial.printf("TOUCH %d,%d\n", x, y);
     if (got && y > 290) {
       focusState = RUNNING;

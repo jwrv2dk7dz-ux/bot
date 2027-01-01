@@ -16,6 +16,7 @@ void setup() {
 
   randomSeed(esp_random());
   resetEyes();
+  settingsLoad();
   audioBegin();
   chirpStart();
 }

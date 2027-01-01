@@ -3,13 +3,15 @@
 #include "inputs.h"
 #include "music.h"
 #include "focus.h"
+#include "settings.h"
+#include "dizzy.h"
 
-enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP };
+enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP, MODE_DIZZY, MODE_SETTINGS };
 AppMode currentMode = MODE_COMPANION;
 bool weatherOverlay = false;  // drawn in a later stage
 
 void enterMode(AppMode m) {
-  bool waking = currentMode == MODE_SLEEP && m != MODE_SLEEP;
+  AppMode from = currentMode;
   currentMode = m;
   Serial.printf("MODE: %d\n", (int)m);
   eyeColour = (m == MODE_SLEEP) ? COLOR_SLEEP : COLOR_IDLE;
@@ -18,16 +20,28 @@ void enterMode(AppMode m) {
     drawEyes(10, 0, 0);  // eyes shut
   } else if (m == MODE_FOCUS) {
     focusBegin();
+  } else if (m == MODE_SETTINGS) {
+    drawSettings();
+  } else if (m == MODE_DIZZY) {
+    drawDizzy();
+    chirpDizzy();
+    dizzyUntil = millis() + 2500;
   } else if (m == MODE_MUSIC) {
     drawMusic();
   } else {
     resetEyes();
   }
-  if (waking) chirpWake();
+  if (from == MODE_SLEEP && m != MODE_SLEEP) chirpWake();
+  else if (m == MODE_COMPANION && from != MODE_COMPANION) chirpIdle();
 }
 
 void updateModes() {
-  bool tap = tapped();
+  int gesture = touchGesture();
+  bool tap = gesture == 1;
+  if (shaken()) {
+    if (currentMode == MODE_COMPANION) { enterMode(MODE_DIZZY); return; }
+    if (currentMode == MODE_DIZZY) dizzyUntil = millis() + 2500;
+  }
   int presses = buttonPresses();
   if (tiltedToSleep() && currentMode != MODE_SLEEP) { enterMode(MODE_SLEEP); return; }
 
@@ -39,6 +53,7 @@ void updateModes() {
 
   switch (currentMode) {
     case MODE_COMPANION:
+      if (gesture == 2) { enterMode(MODE_SETTINGS); break; }
       if (tap) { weatherOverlay = !weatherOverlay; Serial.printf("WEATHER: %d\n", weatherOverlay); }
       updateCompanion();
       break;
@@ -47,6 +62,13 @@ void updateModes() {
       break;
     case MODE_SLEEP:
       if (tap) enterMode(MODE_COMPANION);
+      break;
+    case MODE_DIZZY:
+      updateDizzy();
+      if ((long)(millis() - dizzyUntil) >= 0) enterMode(MODE_COMPANION);
+      break;
+    case MODE_SETTINGS:
+      if (gesture == 2 || (tap && tapHasPos && settingsTap(tapY))) enterMode(MODE_COMPANION);
       break;
     case MODE_MUSIC:
       updateMusic();

@@ -15,16 +15,6 @@ void touchBegin() {
   attachInterrupt(digitalPinToInterrupt(TP_INT), onTouch, FALLING);
 }
 
-bool tapped() {
-  static unsigned long lastEdge = 0;
-  if (!touchFlag) return false;
-  touchFlag = false;
-  unsigned long now = millis();
-  bool isNew = now - lastEdge > 250;  // a held finger counts once
-  lastEdge = now;
-  return isNew;
-}
-
 // Finger position as you see the screen (CST9217)
 bool readTouch(int &x, int &y) {
   uint8_t b[15] = {0};
@@ -67,6 +57,35 @@ int buttonPresses() {
     return result;
   }
   return 0;
+}
+
+// returns 0 nothing, 1 tap, 2 swipe (reported when the finger lifts)
+int tapX = 0, tapY = 0;
+bool tapHasPos = false;
+
+int touchGesture() {
+  static bool active = false;
+  static int startX, startY;
+  static unsigned long lastSeen = 0, lastPoll = 0;
+  unsigned long now = millis();
+  bool irq = touchFlag;
+  if (!irq && (!active || now - lastPoll < 20)) return 0;
+  touchFlag = false;
+  lastPoll = now;
+
+  int x, y;
+  bool got = readTouch(x, y);
+  if (!active) { active = true; tapHasPos = false; lastSeen = now; }
+  if (got) {
+    if (!tapHasPos) { startX = x; startY = y; tapHasPos = true; }
+    tapX = x; tapY = y; lastSeen = now;
+    return 0;
+  }
+  if (irq) lastSeen = now;
+  if (now - lastSeen < 150) return 0;
+  active = false;
+  bool swipe = tapHasPos && (abs(tapX - startX) > 90 || abs(tapY - startY) > 90);
+  return swipe ? 2 : 1;
 }
 
 // ---- Tilt: QMI8658 accelerometer ----
@@ -114,6 +133,28 @@ void imuBegin() {
   imuOk = readGravity(refX, refY, refZ);  // boot position = upright
 }
 
+float accelG = 1;  // 1.0 when sitting still
+
+// a few hard jolts close together
+bool shaken() {
+  static unsigned long lastRead = 0, firstJolt = 0, lastJolt = 0;
+  static int jolts = 0;
+  unsigned long now = millis();
+  if (!imuOk || now - lastRead < 20) return false;
+  lastRead = now;
+  uint8_t b[6];
+  if (!imuRead(0x35, b, 6)) return false;
+  float x = (int16_t)(b[0] | (b[1] << 8)), y = (int16_t)(b[2] | (b[3] << 8)), z = (int16_t)(b[4] | (b[5] << 8));
+  accelG = sqrtf(x * x + y * y + z * z) / 16384.0f;
+  if (now - firstJolt > 900) jolts = 0;
+  if (fabsf(accelG - 1) > 0.7f && now - lastJolt > 100) {
+    if (!jolts) firstJolt = now;
+    lastJolt = now;
+    if (++jolts >= 3) { jolts = 0; return true; }
+  }
+  return false;
+}
+
 // true once when tilted over; re-arms only after being upright again
 bool tiltedToSleep() {
   static unsigned long lastRead = 0, tiltStart = 0, uprightStart = 0;
@@ -125,6 +166,8 @@ bool tiltedToSleep() {
   float x, y, z;
   if (!readGravity(x, y, z)) return false;
   float angle = acosf(constrain(x * refX + y * refY + z * refZ, -1.0f, 1.0f)) * 180.0f / PI;
+
+  if (fabsf(accelG - 1) > 0.3f) { tiltStart = 0; return false; }  // being shaken
 
   if (armed) {
     if (angle < SLEEP_ANGLE) tiltStart = 0;
