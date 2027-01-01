@@ -170,7 +170,6 @@ if (now - lastMoodChange >= 8000) {
 }
 
     updateBlink();
-```[span_10](start_span)[span_10](end_span)[span_11](start_span)[span_11](end_span)
   
 
   if (now >= nextLookTime) {
