@@ -25,6 +25,31 @@ bool tapped() {
   return isNew;
 }
 
+// ---- Button: returns 0, 1 (single) or 2 (double) ----
+void buttonBegin() {
+  pinMode(BTN_BOOT, INPUT_PULLUP);
+  pinMode(BTN_EXT, INPUT_PULLUP);
+}
+
+int buttonPresses() {
+  static bool stable = false, lastRaw = false;
+  static unsigned long changed = 0, lastPress = 0;
+  static int count = 0;
+  unsigned long now = millis();
+  bool raw = digitalRead(BTN_BOOT) == LOW || digitalRead(BTN_EXT) == LOW;
+  if (raw != lastRaw) { lastRaw = raw; changed = now; }
+  if (raw != stable && now - changed >= 30) {  // debounce
+    stable = raw;
+    if (stable) { count++; lastPress = now; }
+  }
+  if (count && !stable && now - lastPress > 350) {
+    int result = count > 1 ? 2 : 1;
+    count = 0;
+    return result;
+  }
+  return 0;
+}
+
 // ---- Tilt: QMI8658 accelerometer ----
 uint8_t imuAddr = 0x6B;
 bool imuOk = false;

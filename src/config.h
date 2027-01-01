@@ -16,6 +16,10 @@
 #define TP_INT   11
 #define TP_RST   40
 
+// Buttons (pressed = connected to GND)
+#define BTN_BOOT 0    // on the board
+#define BTN_EXT  16   // your push button
+
 // Colours (RGB565)
 const uint16_t COLOR_BG  = 0x0000;
 const uint16_t COLOR_EYE = 0x5FE8;

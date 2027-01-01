@@ -11,6 +11,7 @@ void setup() {
 
   Wire.begin(I2C_SDA, I2C_SCL);
   touchBegin();
+  buttonBegin();
   imuBegin();
 
   randomSeed(esp_random());
