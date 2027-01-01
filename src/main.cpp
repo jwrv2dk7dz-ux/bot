@@ -47,7 +47,9 @@ void setMood(Mood m) {
 void drawEyes(int h, int ox, int oy) {
   // Clear only the eye zone to keep animations snappy
   gfx->fillRect(60, 120, 346, 200, COLOR_BG);
-
+if (currentMood == MOOD_SLEEPY) h = h / 2;
+else if (currentMood == MOOD_HAPPY) h = (int)(h * 1.15);
+  
   int topY = baseEyeY - (h / 2) + oy;
   if (h <= 12) {
     // Closed blink line
