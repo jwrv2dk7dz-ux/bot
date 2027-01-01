@@ -41,6 +41,7 @@ enum Mood {
 Mood currentMood = MOOD_IDLE;
 
 const char* moodNames[] = {"IDLE", "HAPPY", "SLEEPY", "CURIOUS"};
+void drawEyes(int h, int ox, int oy);
 void setMood(Mood m) {
   currentMood = m;
   Serial.print("MOOD: ");
@@ -64,19 +65,6 @@ void drawEyes(int h, int ox, int oy) {
     gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
     gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
   } else {
-    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
-    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
-  }
-}
-
-  
-  int topY = baseEyeY - (h / 2) + oy;
-  if (h <= 12) {
-    // Closed blink line
-    gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
-    gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
-  } else {
-    // Open curious eyes
     gfx->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
     gfx->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
   }
