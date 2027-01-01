@@ -58,18 +58,23 @@ void drawEyes(int h, int ox, int oy) {
     ox += 14;
   }
 
-  canvas->fillScreen(COLOR_BG);
+    canvas->fillScreen(COLOR_BG);
 
   int topY = baseEyeY - (h / 2) + oy;
+  int leftX = leftEyeX - (eyeWidth / 2) + ox;
+  int rightX = rightEyeX - (eyeWidth / 2) + ox;
+
   if (h <= 12) {
-    canvas->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
-    canvas->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, baseEyeY + oy - 4, eyeWidth, 8, 4, COLOR_EYE);
+    int blinkY = baseEyeY + oy - 4;
+    canvas->fillRoundRect(blinkY, leftX, 8, eyeWidth, 4, COLOR_EYE);
+    canvas->fillRoundRect(blinkY, rightX, 8, eyeWidth, 4, COLOR_EYE);
   } else {
-    canvas->fillRoundRect(leftEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
-    canvas->fillRoundRect(rightEyeX - (eyeWidth / 2) + ox, topY, eyeWidth, h, eyeRadius, COLOR_EYE);
+    canvas->fillRoundRect(topY, leftX, h, eyeWidth, eyeRadius, COLOR_EYE);
+    canvas->fillRoundRect(topY, rightX, h, eyeWidth, eyeRadius, COLOR_EYE);
   }
 
   canvas->flush();
+
 }
 
 
