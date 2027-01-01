@@ -2,58 +2,75 @@
 #include <initializer_list>
 #include "display.h"
 #include "audio.h"
+#include "inputs.h"
 
 // ---- Startle: raise this if he's too jumpy, lower it if he never reacts ----
-const int STARTLE_LEVEL = 5000;
+const int STARTLE_LEVEL = 2500;
 unsigned long noiseQuietUntil = 0;
 
 bool loudNoise() {
   static int16_t buf[512];
   static float background = 300;
-  static unsigned long lastStartle = 0;
+  static unsigned long lastStartle = 0, lastReport = 0;
+  static int loudestSeen = 0;
   size_t got = i2s.readBytes((char *)buf, sizeof(buf));
   int n = got / 4;
   if (n == 0) return false;
-  long mean = 0, level = 0;
-  for (int i = 0; i < n; i++) mean += buf[2 * i];
-  mean /= n;
-  for (int i = 0; i < n; i++) level += labs(buf[2 * i] - mean);
-  level /= n;
+  long mean = 0;
+  for (int i = 0; i < 2 * n; i++) mean += buf[i];
+  mean /= 2 * n;
+  int peak = 0;
+  for (int i = 0; i < 2 * n; i++) peak = max(peak, (int)labs(buf[i] - mean));  // both mics
   unsigned long now = millis();
   bool ownSound = now - lastSoundAt < 1500;
-  bool loud = level > STARTLE_LEVEL && level > background * 5 && !ownSound &&
-              (long)(now - noiseQuietUntil) >= 0 && (!lastStartle || now - lastStartle > 30000);
-  if (!ownSound) background = background * 0.98f + level * 0.02f;
-  if (loud) { lastStartle = now; Serial.printf("STARTLE: %ld\n", level); }
+  if (!ownSound) loudestSeen = max(loudestSeen, peak);
+  if (now - lastReport > 2000) {  // for tuning in the serial monitor
+    Serial.printf("MIC peak %d, room %d\n", loudestSeen, (int)background);
+    lastReport = now;
+    loudestSeen = 0;
+  }
+  bool loud = peak > STARTLE_LEVEL && peak > background * 4 && !ownSound &&
+              (long)(now - noiseQuietUntil) >= 0 && (!lastStartle || now - lastStartle > 10000);
+  if (!ownSound) background = background * 0.98f + peak * 0.02f;
+  if (loud) { lastStartle = now; Serial.printf("STARTLE: %d\n", peak); }
   return loud;
 }
 
 // ---- Drawing (x, y as you see the screen) ----
-// a thick ^ arch, tipped by "tilt" pixels towards the middle
-void arch(int cx, int cy, int w, int tilt, uint16_t c) {
-  for (int i = -w; i <= w; i += 3) {
-    float f = (float)i / w;
-    canvas->fillCircle(cx + i, cy - 38 + (int)(70 * f * f + tilt * f), 12, c);
+// a thick, round-ended ^ arch
+void arch(int cx, int cy) {
+  for (int i = -48; i <= 48; i += 3) {
+    float f = i / 48.0f;
+    canvas->fillCircle(cx + i, cy - 20 + (int)(34 * f * f), 12, COLOR_IDLE);
   }
-}
-void sparkle(int x, int y, int s) {
-  canvas->fillRect(x - s, y - 1, 2 * s + 1, 3, 0xFFFF);
-  canvas->fillRect(x - 1, y - s, 3, 2 * s + 1, 0xFFFF);
 }
 
 unsigned long extraStart = 0, petUntil = 0;
 
+// blushy nuzzle: leans towards your finger and snuggles side to side
 void drawPet() {
+  static float leanX = 0, leanY = 0;
   unsigned long t = millis() - extraStart;
-  int w = min(56, 30 + (int)t / 12);
+  float wantX = 0, wantY = 0;
+  if (fingerHeld && tapHasPos) {
+    wantX = constrain((tapX - 233) / 5, -34, 34);
+    wantY = constrain((tapY - 233) / 8, -18, 18);
+  }
+  leanX += (wantX - leanX) * 0.2f;
+  leanY += (wantY - leanY) * 0.2f;
+  int x = (int)(leanX + 10 * sinf(t / 180.0f));
+  int y = (int)(leanY + 4 * sinf(t / 90.0f));
+  int blush = min(36, 8 + (int)t / 20);
+
   canvas->setRotation(1);
   canvas->fillScreen(COLOR_BG);
-  arch(leftEyeX, 251, w, 9, COLOR_IDLE);
-  arch(rightEyeX, 251, w, -9, COLOR_IDLE);
-  const int sx[6] = {80, 140, 233, 320, 390, 250}, sy[6] = {180, 120, 150, 110, 190, 350};
-  for (int i = 0; i < 6; i++) {
-    int s = (int)((t / 60 + i * 5) % 16);
-    if (s < 12) sparkle(sx[i], sy[i], 4 + (s < 6 ? s : 12 - s) * 2);
+  arch(155 + x, 230 + y);
+  arch(311 + x, 230 + y);
+  canvas->fillEllipse(130 + x, 297 + y, blush, blush / 2, 0xBA90);  // cheeks
+  canvas->fillEllipse(336 + x, 297 + y, blush, blush / 2, 0xBA90);
+  for (int i = -20; i <= 20; i += 2) {  // little smile
+    float f = i / 20.0f;
+    canvas->fillCircle(233 + x + i, 335 + y - (int)(15 * f * f), 5, COLOR_IDLE);
   }
   canvas->setRotation(0);
   canvas->flush();

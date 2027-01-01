@@ -64,6 +64,7 @@ int tapX = 0, tapY = 0;
 bool tapHasPos = false;
 bool holdEnabled = false;  // only listen for a hold when petting makes sense
 bool fingerHeld = false;
+bool swipeVertical = false;
 
 int touchGesture() {
   static bool active = false;
@@ -92,6 +93,7 @@ int touchGesture() {
   active = false;
   if (fingerHeld) { fingerHeld = false; return 0; }
   bool swipe = tapHasPos && (abs(tapX - startX) > 90 || abs(tapY - startY) > 90);
+  swipeVertical = abs(tapY - startY) > abs(tapX - startX);
   return swipe ? 2 : 1;
 }
 
