@@ -25,6 +25,25 @@ bool tapped() {
   return isNew;
 }
 
+// Finger position as you see the screen (CST9217)
+bool readTouch(int &x, int &y) {
+  uint8_t b[15] = {0};
+  Wire.beginTransmission(0x5A);
+  Wire.write(0xD0); Wire.write(0x00);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(0x5A, 15) != 15) return false;
+  for (int i = 0; i < 15; i++) b[i] = Wire.read();
+  Wire.beginTransmission(0x5A);
+  Wire.write(0xD0); Wire.write(0x00); Wire.write(0xAB);
+  Wire.endTransmission();
+  if (b[6] != 0xAB || (b[5] & 0x7F) == 0 || (b[0] & 0x0F) != 0x06) return false;
+  int rawX = (b[1] << 4) | (b[3] >> 4);
+  int rawY = (b[2] << 4) | (b[3] & 0x0F);
+  x = 466 - rawY;
+  y = rawX;
+  return true;
+}
+
 // ---- Button: returns 0, 1 (single) or 2 (double) ----
 void buttonBegin() {
   pinMode(BTN_BOOT, INPUT_PULLUP);

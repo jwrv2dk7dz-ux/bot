@@ -2,6 +2,7 @@
 #include "animation.h"
 #include "inputs.h"
 #include "music.h"
+#include "focus.h"
 
 enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP };
 AppMode currentMode = MODE_COMPANION;
@@ -13,6 +14,8 @@ void enterMode(AppMode m) {
   if (m == MODE_SLEEP) {
     currentMood = MOOD_IDLE;
     drawEyes(10, 0, 0);  // eyes shut
+  } else if (m == MODE_FOCUS) {
+    focusBegin();
   } else if (m == MODE_MUSIC) {
     drawMusic();
   } else {
@@ -29,14 +32,16 @@ void updateModes() {
     enterMode(currentMode == MODE_MUSIC ? MODE_COMPANION : MODE_MUSIC);
     return;
   }
-  if (presses == 1) Serial.println("SINGLE PRESS (focus comes next)");
+  if (presses == 1 && currentMode == MODE_COMPANION) { enterMode(MODE_FOCUS); return; }
 
   switch (currentMode) {
     case MODE_COMPANION:
       if (tap) { weatherOverlay = !weatherOverlay; Serial.printf("WEATHER: %d\n", weatherOverlay); }
       updateCompanion();
       break;
-    case MODE_FOCUS:  // button stage
+    case MODE_FOCUS:
+      if (updateFocus(tap)) enterMode(MODE_COMPANION);
+      break;
     case MODE_SLEEP:
       if (tap) enterMode(MODE_COMPANION);
       break;
