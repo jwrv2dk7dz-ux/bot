@@ -5,7 +5,7 @@
 // TRUE = one every 20 seconds, in order, so you can see them all.
 // FALSE = a random one every 10 to 20 minutes.
 const bool TEST_ANIMATIONS = true;
-const int TEST_FIRST = 21;  // test mode loops from this one (0 = all of them)
+const int TEST_LIST[] = {14, 21, 22, 23};  // test mode loops through these (counting from 0)
 
 const int ANIM_COUNT = 24;
 enum Anim { A_BUTTERFLY, A_SNEEZE, A_WINK, A_HEARTS, A_SUSPICIOUS, A_COFFEE,
@@ -14,7 +14,7 @@ enum Anim { A_BUTTERFLY, A_SNEEZE, A_WINK, A_HEARTS, A_SUSPICIOUS, A_COFFEE,
             A_FISHING, A_UFO, A_RAIN, A_BUBBLE, A_BALLOON,
             A_ART, A_GAME, A_MIST };
 const unsigned long ANIM_MS[ANIM_COUNT] = {7000, 3200, 2200, 3500, 4500, 7000, 3500, 7000, 8000, 7000, 7000,
-                                           5500, 3500, 5000, 5000, 6000,
+                                           5500, 3500, 5000, 7000, 6000,
                                            8000, 7000, 8000, 6000, 7000,
                                            8000, 9000, 7000};
 
@@ -258,22 +258,52 @@ void drawAnim(unsigned long t) {
       break;
     }
     case A_HELMET: {
-      int y = 0;  // how far above its resting place
-      if (t < 700) y = 180 - (int)t * 180 / 700;
-      else if (t > 4200) y = (int)(t - 4200) * 240 / 500;
-      bool serious = t > 700 && t < 4200;
-      eyes(0, serious ? 10 : 0, serious ? 60 : 110);
-      if (serious) {  // square them off
-        canvas->fillRect(leftEyeX - 42, EY - 20, 84, 60, COLOR_IDLE);
-        canvas->fillRect(rightEyeX - 42, EY - 20, 84, 60, COLOR_IDLE);
+      int y = 0;  // helmet offset: negative is higher up
+      if (t < 600) { float f = t / 600.0f; y = -320 + (int)(320 * f * f); }
+      else if (t < 900) y = -(int)(28 * sinf(PI * (t - 600) / 300.0f));  // bounce
+      else if (t >= 4000 && t < 4400) y = (int)(t - 4000) * 85 / 400;    // slips down
+      else if (t >= 4400 && t < 5000) y = 85;
+      else if (t >= 5000 && t < 6000) y = 55;                            // peeps out
+      else if (t >= 6000) y = 55 - (int)(t - 6000) * 400 / 500;          // pops off
+      if (t >= 600 && newStep(1)) { sweep(2600, 900, 60); sweep(1900, 1700, 90); }  // clank
+      if (t >= 2900 && t < 4000 && newStep(2)) {  // war horn
+        sweep(392, 392, 160); sweep(523, 523, 160); sweep(659, 659, 320);
       }
-      canvas->fillArc(233, 150 - y, 125, 70, 200, 340, C_RED);  // plume
-      for (int d = 208; d < 340; d += 12) {
-        float r = d * PI / 180;
-        canvas->drawLine(233 + 72 * cosf(r), 150 - y + 72 * sinf(r), 233 + 122 * cosf(r), 150 - y + 122 * sinf(r), C_BROWN);
+
+      // stern eyes, drawn first so the helmet can cover them
+      int look = (t > 1300 && t < 2000) ? -10 : ((t >= 2000 && t < 2700) ? 10 : 0);
+      bool stern = t > 900 && t < 4400;
+      for (int side = -1; side <= 1; side += 2) {
+        int cx = 233 + side * 45 + look;
+        canvas->fillRect(cx - 30, 240, 60, 52, COLOR_IDLE);
+        int inner = cx - side * 30, outer = cx + side * 30;
+        if (stern) canvas->fillTriangle(outer, 240, inner, 240, inner, 256, COLOR_BG);
       }
-      canvas->fillArc(233, 170 - y, 100, 78, 205, 335, C_YELLOW);  // gold band
-      canvas->fillRoundRect(133, 130 - y, 200, 16, 8, C_YELLOW);
+      canvas->fillRoundRect(208, 341, 50, 8, 4, COLOR_IDLE);  // mouth
+
+      const uint16_t GOLD = 0xEDC7, SHADE = 0x9BA4, DARKRED = 0x88A2;
+      for (int i = 0; i <= 48; i++) {  // bristly crest
+        float r = (198 + i * 3) * PI / 180;
+        uint16_t c = (i % 2) ? C_RED : DARKRED;
+        canvas->fillTriangle(233 + 108 * cosf(r - 0.04f), 205 + y + 108 * sinf(r - 0.04f),
+                             233 + 108 * cosf(r + 0.04f), 205 + y + 108 * sinf(r + 0.04f),
+                             233 + 182 * cosf(r), 205 + y + 172 * sinf(r), c);
+        canvas->drawLine(233 + 108 * cosf(r), 205 + y + 108 * sinf(r),
+                         233 + 182 * cosf(r), 205 + y + 172 * sinf(r), c);
+      }
+      canvas->fillArc(233, 205 + y, 122, 104, 198, 342, GOLD);  // crest holder
+      canvas->fillArc(233, 198 + y, 108, 0, 180, 360, GOLD);    // dome
+      canvas->fillRoundRect(108, 186 + y, 250, 28, 8, GOLD);    // brow band
+      canvas->drawRoundRect(108, 186 + y, 250, 28, 8, SHADE);
+      for (int x = 128; x <= 338; x += 30) canvas->fillCircle(x, 200 + y, 5, SHADE);
+      for (int side = -1; side <= 1; side += 2) {  // cheek guards
+        auto px = [side](int d) { return 233 + side * d; };
+        canvas->fillTriangle(px(125), 212 + y, px(82), 212 + y, px(88), 245 + y, GOLD);
+        canvas->fillTriangle(px(125), 212 + y, px(88), 245 + y, px(108), 265 + y, GOLD);
+        canvas->fillTriangle(px(125), 212 + y, px(108), 265 + y, px(145), 300 + y, GOLD);
+        canvas->fillTriangle(px(108), 265 + y, px(145), 300 + y, px(122), 350 + y, GOLD);
+        canvas->fillTriangle(px(108), 265 + y, px(122), 350 + y, px(92), 340 + y, GOLD);
+      }
       break;
     }
     case A_CAT: {
@@ -510,7 +540,8 @@ void drawAnim(unsigned long t) {
 }
 
 void animBegin() {
-  if (TEST_ANIMATIONS) animNow = (animLast < TEST_FIRST || animLast >= ANIM_COUNT - 1) ? TEST_FIRST : animLast + 1;
+  static int testStep = 0;
+  if (TEST_ANIMATIONS) animNow = TEST_LIST[testStep++ % 4];
   else do { animNow = random(ANIM_COUNT); } while (animNow == animLast);
   animLast = animNow;
   animStep = -1;
