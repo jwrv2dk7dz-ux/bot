@@ -38,8 +38,7 @@ void enterMode(AppMode m) {
   } else if (m == MODE_STRETCH) {
     stretchBegin();
   } else if (m == MODE_STARTLE) {
-    extraStart = millis();
-    drawStartle();
+    startleBegin();
   } else if (m == MODE_AWAY) {
     awayChoice = -1;
     drawAway();
@@ -118,7 +117,7 @@ void updateModes() {
       if (tap || updateExtra(drawStretch, 8000)) enterMode(MODE_COMPANION);
       break;
     case MODE_STARTLE:
-      if (updateExtra(drawStartle, 950)) enterMode(MODE_COMPANION);
+      if (updateExtra(drawStartle, 3500)) enterMode(MODE_COMPANION);
       break;
     case MODE_SLEEP:
       updateSleep();

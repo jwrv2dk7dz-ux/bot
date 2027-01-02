@@ -5,7 +5,7 @@
 
 bool armsOff = false;  // the servo code will check this
 bool startleOn = true;
-int volumeLevel = 1, brightLevel = 2, stretchChoice = 3;
+int volumeLevel = 1, brightLevel = 1, stretchChoice = 3;
 Preferences prefs;
 
 const float VOLUMES[3] = {2000, 6000, 14000};
@@ -27,7 +27,7 @@ void settingsLoad() {
   armsOff = prefs.getBool("armsOff", false);
   startleOn = prefs.getBool("startle", true);
   volumeLevel = prefs.getInt("volume", 1) % 3;
-  brightLevel = prefs.getInt("bright", 2) % 3;
+  brightLevel = prefs.getInt("bright", 1) % 3;
   stretchChoice = prefs.getInt("stretch", 3) % 5;
   chirpVolume = VOLUMES[volumeLevel];
   applyBrightness(false);

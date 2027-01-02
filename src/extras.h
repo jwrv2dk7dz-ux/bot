@@ -110,17 +110,57 @@ void stretchBegin() {
   sweep(1400, 900, 150);
 }
 
+// leap, duck out of sight, then peek to check it's safe
 void drawStartle() {
   unsigned long t = millis() - extraStart;
-  bool blink = (t > 400 && t < 470) || (t > 560 && t < 630);
   canvas->setRotation(1);
   canvas->fillScreen(COLOR_BG);
-  for (int cx : {leftEyeX, rightEyeX}) {
-    if (blink) canvas->fillRect(cx - 14, 249, 28, 5, COLOR_IDLE);
-    else canvas->fillCircle(cx, 251, t < 700 ? 14 : 14 + (int)(t - 700) / 7, COLOR_IDLE);
+
+  if (t < 800) {  // leap!
+    int jump = (int)(60 * sinf(PI * min((int)t, 600) / 600.0f));
+    int shake = (t / 50) % 2 ? 5 : -5;
+    for (int cx : {leftEyeX, rightEyeX})
+      canvas->fillRoundRect(cx - 37 + shake, 180 - jump, 74, 130, 26, COLOR_IDLE);
+    canvas->fillEllipse(233 + shake, 360 - jump, 24, 32, COLOR_IDLE);
+    canvas->setTextColor(0xFE60);
+    canvas->setTextSize(8);
+    canvas->setCursor(365, 100); canvas->print("!");
+    canvas->setTextSize(5);
+    canvas->setCursor(70, 120); canvas->print("!");
+  } else {
+    int top;        // top of his eyes; the ledge is at 390
+    int look = 0;
+    if (t < 1050) top = 180 + (int)(t - 800);           // drop
+    else if (t < 1600) top = 470;                       // hiding
+    else if (t < 2000) top = 430 - (int)(t - 1600) / 5; // creep up
+    else if (t < 3100) {                                // look left, right
+      top = 350;
+      look = t < 2350 ? -24 : (t < 2750 ? 24 : 0);
+    } else top = 350 - (int)(t - 3100) * 154 / 400;     // all clear
+    for (int cx : {leftEyeX, rightEyeX})
+      canvas->fillRoundRect(cx - 37 + look, top, 74, 110, 22, COLOR_IDLE);
+    if (t < 3100) {
+      canvas->fillRect(0, 390, 466, 76, COLOR_BG);  // behind the ledge
+      canvas->fillRect(40, 390, 386, 7, COLOR_DIM);
+      if (t > 1600) {  // little hands gripping it
+        canvas->fillEllipse(90, 392, 28, 15, COLOR_IDLE);
+        canvas->fillEllipse(376, 392, 28, 15, COLOR_IDLE);
+      }
+      if (t > 1200 && t < 2750) {
+        canvas->setTextColor(0xFE60);
+        canvas->setTextSize(7);
+        canvas->setCursor(215, 190); canvas->print("?");
+      }
+    }
   }
   canvas->setRotation(0);
   canvas->flush();
+}
+
+void startleBegin() {
+  extraStart = millis();
+  drawStartle();
+  sweep(900, 2800, 120);  // eep!
 }
 
 // redraws the current one; returns true when it has finished
