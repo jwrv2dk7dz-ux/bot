@@ -9,8 +9,9 @@
 #include "extras.h"
 #include "away.h"
 #include "tools.h"
+#include "game.h"
 
-enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP, MODE_DIZZY, MODE_SETTINGS, MODE_ANIM, MODE_PET, MODE_STRETCH, MODE_STARTLE, MODE_AWAY, MODE_TOOLS };
+enum AppMode { MODE_COMPANION, MODE_FOCUS, MODE_MUSIC, MODE_SLEEP, MODE_DIZZY, MODE_SETTINGS, MODE_ANIM, MODE_PET, MODE_STRETCH, MODE_STARTLE, MODE_AWAY, MODE_TOOLS, MODE_GAME };
 AppMode currentMode = MODE_COMPANION;
 bool weatherOverlay = false;  // drawn in a later stage
 
@@ -45,6 +46,8 @@ void enterMode(AppMode m) {
     drawAway();
   } else if (m == MODE_TOOLS) {
     toolsBegin();
+  } else if (m == MODE_GAME) {
+    gameBegin();
   } else if (m == MODE_SETTINGS) {
     drawSettings();
   } else if (m == MODE_DIZZY) {
@@ -59,12 +62,18 @@ void enterMode(AppMode m) {
   if (from == MODE_SLEEP && m != MODE_SLEEP) chirpWake();
   else if (m == MODE_COMPANION && from != MODE_COMPANION && from != MODE_ANIM &&
            from != MODE_PET && from != MODE_STRETCH && from != MODE_STARTLE) chirpIdle();
-  if (from == MODE_SLEEP || from == MODE_AWAY || from == MODE_TOOLS) lastStretch = millis();
+  if (from == MODE_SLEEP || from == MODE_AWAY || from == MODE_TOOLS || from == MODE_GAME) lastStretch = millis();
   noiseQuietUntil = millis() + 1500;
   if (m == MODE_COMPANION) scheduleAnim();
 }
 
 void updateModes() {
+  if (currentMode == MODE_GAME) {  // the game handles touch and buttons itself
+    lastActivity = millis();
+    applyBrightness(false);
+    if (updateGame()) enterMode(MODE_COMPANION);
+    return;
+  }
   holdEnabled = currentMode == MODE_COMPANION || currentMode == MODE_ANIM || currentMode == MODE_PET;
   int gesture = touchGesture();
   bool tap = gesture == 1;
@@ -86,6 +95,7 @@ void updateModes() {
   if (presses == 1 && idleLike()) { enterMode(MODE_FOCUS); return; }
 
   switch (currentMode) {
+    case MODE_GAME: break;  // handled above
     case MODE_COMPANION:
       if (gesture == 2) { enterMode(!swipeVertical ? MODE_SETTINGS : (swipeDown ? MODE_TOOLS : MODE_AWAY)); break; }
       if (gesture == 3) { enterMode(MODE_PET); break; }
@@ -131,11 +141,13 @@ void updateModes() {
       if ((long)(millis() - dizzyUntil) >= 0) enterMode(MODE_COMPANION);
       break;
     case MODE_AWAY:
+      updateAway();
       if (gesture == 2 || (tap && tapHasPos && awayTap(tapY))) enterMode(MODE_COMPANION);
       break;
     case MODE_TOOLS:
       lastActivity = millis();
       if (tap && tapHasPos && toolsTap(tapY)) { enterMode(MODE_COMPANION); break; }
+      if (wantGame) { wantGame = false; enterMode(MODE_GAME); break; }
       updateTools();
       break;
     case MODE_SETTINGS:
