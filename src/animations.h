@@ -5,16 +5,18 @@
 // TRUE = one every 20 seconds, in order, so you can see them all.
 // FALSE = a random one every 10 to 20 minutes.
 const bool TEST_ANIMATIONS = true;
-const int TEST_FIRST = 11;  // test mode loops from this one (0 = all of them)
+const int TEST_FIRST = 21;  // test mode loops from this one (0 = all of them)
 
-const int ANIM_COUNT = 21;
+const int ANIM_COUNT = 24;
 enum Anim { A_BUTTERFLY, A_SNEEZE, A_WINK, A_HEARTS, A_SUSPICIOUS, A_COFFEE,
             A_DERPY, A_PONG, A_ANTS, A_BOOK, A_PLANT,
             A_BRICK, A_SCEPTIC, A_SIEGE, A_HELMET, A_CAT,
-            A_FISHING, A_UFO, A_RAIN, A_BUBBLE, A_BALLOON };
+            A_FISHING, A_UFO, A_RAIN, A_BUBBLE, A_BALLOON,
+            A_ART, A_GAME, A_MIST };
 const unsigned long ANIM_MS[ANIM_COUNT] = {7000, 3200, 2200, 3500, 4500, 7000, 3500, 7000, 8000, 7000, 7000,
                                            5500, 3500, 5000, 5000, 6000,
-                                           8000, 7000, 8000, 6000, 7000};
+                                           8000, 7000, 8000, 6000, 7000,
+                                           8000, 9000, 7000};
 
 const int EY = 251;  // eye height on screen, same as idle
 const uint16_t C_RED = 0xF800, C_PINK = 0xFB56, C_WHITE = 0xFFFF, C_BROWN = 0x8A22,
@@ -393,6 +395,113 @@ void drawAnim(unsigned long t) {
         canvas->fillCircle(bx, by, r, C_RED);
         canvas->drawLine(bx, by + r, bx - 12, by + r + 30, C_WHITE);
       } else eyes(0, 0, 45);
+      break;
+    }
+    case A_ART: {  // paints a sunset, then admires it
+      bool done = t > 6000;
+      int stroke = min((int)t / 12, 500);
+      int tipX = 140 + (stroke % 186), tipY = 300 + min(stroke / 186, 2) * 34;
+      if (done) eyes(0, -50, 14);  // proud
+      else eyes(constrain((tipX - 233) / 5, -22, 22), -45, 80);
+      canvas->fillRoundRect(128, 268, 210, 140, 8, C_BROWN);  // frame
+      canvas->fillRect(138, 278, 190, 120, C_WHITE);
+      const uint16_t sky[3] = {C_PINK, C_ORANGE, C_BLUE};
+      for (int i = 0; i < 3; i++) {
+        int w = constrain(stroke - i * 166, 0, 166) * 190 / 166;
+        canvas->fillRect(138, 278 + i * 40, w, 40, sky[i]);
+      }
+      if (stroke > 250) canvas->fillCircle(233, 352, min((stroke - 250) / 6, 24), C_YELLOW);
+      if (stroke > 400) canvas->fillRect(138, 358, 190, 40, C_BLUE);
+      if (stroke > 430)
+        for (int i = 0; i < 4; i++) canvas->fillRect(213 - i * 6, 364 + i * 8, 40 + i * 12, 3, C_YELLOW);
+      if (!done) {  // brush
+        int bx = tipX, by = tipY + (int)(8 * sinf(t / 70.0f));
+        canvas->drawLine(bx, by, bx + 55, by + 45, C_BROWN);
+        canvas->drawLine(bx + 1, by, bx + 56, by + 45, C_BROWN);
+        canvas->drawLine(bx + 2, by, bx + 57, by + 45, C_BROWN);
+        canvas->fillCircle(bx, by, 9, sky[min(stroke / 166, 2)]);
+      } else if (newStep(1)) { sweep(900, 1500, 90); sweep(1500, 2000, 120); }
+      break;
+    }
+    case A_GAME: {  // a pea-green handheld-style platform game, his eyes are the hero
+      const uint16_t DARK = 0x11C2, MID = 0x3346, LIGHT = 0x8D61, PALE = 0x9DE1;
+      canvas->fillScreen(PALE);
+      int scroll = t / 8;
+      for (int i = 0; i < 4; i++) {  // hills
+        int x = 600 - (int)((scroll / 2 + i * 170) % 680);
+        canvas->fillCircle(x, 370, 60, LIGHT);
+      }
+      canvas->fillRect(0, 340, 466, 126, MID);
+      for (int x = -(scroll % 32); x < 466; x += 32) canvas->drawRect(x, 340, 32, 32, DARK);
+      int cycle = t % 1800;
+      int bx = 520 - cycle * 400 / 1200;  // block heading for him at x = 120
+      bool last = t > 7000;
+      int jump = (cycle > 850 && cycle < 1550) ? (int)(110 * sinf(PI * (cycle - 850) / 700.0f)) : 0;
+      if (last) jump = 0;
+      else {
+        canvas->fillRect(bx, 300, 40, 40, DARK);
+        canvas->fillRect(bx + 8, 308, 24, 24, MID);
+        if (jump && newStep(t / 1800)) sweep(500, 1300, 90);
+        int coin = 520 - ((cycle + 400) % 1800) * 400 / 1200;
+        canvas->fillRect(coin, 185, 20, 28, DARK);
+        canvas->fillRect(coin + 6, 191, 8, 16, LIGHT);
+      }
+      int hy = 300 - jump;  // two square eyes on little feet
+      canvas->fillRect(88, hy - 30, 28, 58, DARK);
+      canvas->fillRect(128, hy - 30, 28, 58, DARK);
+      int step = (t / 150) % 2 ? 8 : 0;
+      canvas->fillRect(86 + step, hy + 30, 26, 10, DARK);
+      canvas->fillRect(132 - step, hy + 30, 26, 10, DARK);
+      canvas->setTextColor(DARK);
+      canvas->setTextSize(4);
+      if (last) {
+        if (newStep(100)) { sweep(1000, 1000, 90); sweep(1500, 1500, 90); sweep(2000, 2000, 180); }
+        canvas->setCursor(233 - 6 * 12, 130);
+        canvas->print("YOU WIN!");
+      } else {
+        canvas->setCursor(170, 80);
+        canvas->print("x");
+        canvas->print((int)min(t / 1800, 9UL));
+      }
+      break;
+    }
+    case A_MIST: {  // a sad split-leaf plant perks up after a misting
+      float perk = constrain(((int)t - 3000) / 1500.0f, 0.0f, 1.0f);
+      bool spraying = t > 1500 && t < 3600 && (t / 350) % 2;
+      eyes(perk < 1 ? 30 : 0, -55, perk < 1 ? 70 : 14);
+      int droop = (int)(55 * (1 - perk));
+      const int lx[3] = {252, 318, 382}, ly[3] = {300, 262, 300};
+      for (int i = 0; i < 3; i++) {
+        int x = lx[i], y = ly[i] + droop;
+        canvas->drawLine(318, 360, x, y, C_LEAF);
+        canvas->drawLine(319, 360, x + 1, y, C_LEAF);
+        canvas->fillEllipse(x, y, 30, 24, C_LEAF);
+        for (int k = -1; k <= 1; k += 2)  // the splits in the leaf
+          canvas->fillTriangle(x + k * 32, y - 10, x + k * 32, y + 6, x + k * 8, y + 1, COLOR_BG);
+        canvas->drawLine(x, y - 18, x, y + 18, COLOR_BG);
+      }
+      canvas->fillRoundRect(282, 355, 72, 60, 10, C_BROWN);
+      canvas->fillRect(274, 352, 88, 12, C_BROWN);
+      if (t < 4200) {  // spray bottle
+        canvas->fillRoundRect(90, 290, 50, 75, 12, C_BLUE);
+        canvas->fillRect(103, 270, 24, 22, C_WHITE);
+        canvas->fillRect(103, 262, 48, 14, C_WHITE);
+      }
+      if (spraying) {
+        if (newStep(t / 700)) sweep(3000, 2200, 60);
+        for (int i = 0; i < 18; i++) {
+          int d = random(20, 140);
+          canvas->fillCircle(155 + d, 268 + random(-d / 3, d / 3 + 1), 3, C_BLUE);
+        }
+      }
+      if (t > 4600)
+        for (int i = 0; i < 4; i++) {
+          int x = 235 + i * 55, y = 215 + (i % 2) * 20;
+          if ((t / 250 + i) % 2) {
+            canvas->fillRect(x - 10, y - 1, 21, 3, C_YELLOW);
+            canvas->fillRect(x - 1, y - 10, 3, 21, C_YELLOW);
+          }
+        }
       break;
     }
   }
