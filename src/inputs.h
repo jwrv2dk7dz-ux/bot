@@ -65,6 +65,8 @@ bool tapHasPos = false;
 bool holdEnabled = false;  // only listen for a hold when petting makes sense
 bool fingerHeld = false;
 bool swipeVertical = false;
+bool swipeDown = false;
+bool tiltArmed = true;
 
 int touchGesture() {
   static bool active = false;
@@ -94,6 +96,7 @@ int touchGesture() {
   if (fingerHeld) { fingerHeld = false; return 0; }
   bool swipe = tapHasPos && (abs(tapX - startX) > 90 || abs(tapY - startY) > 90);
   swipeVertical = abs(tapY - startY) > abs(tapX - startX);
+  swipeDown = tapY > startY;
   return swipe ? 2 : 1;
 }
 
@@ -167,7 +170,6 @@ bool shaken() {
 // true once when tilted over; re-arms only after being upright again
 bool tiltedToSleep() {
   static unsigned long lastRead = 0, tiltStart = 0, uprightStart = 0;
-  static bool armed = true;
   unsigned long now = millis();
   if (!imuOk || now - lastRead < 50) return false;
   lastRead = now;
@@ -178,17 +180,17 @@ bool tiltedToSleep() {
 
   if (fabsf(accelG - 1) > 0.3f) { tiltStart = 0; return false; }  // being shaken
 
-  if (armed) {
+  if (tiltArmed) {
     if (angle < SLEEP_ANGLE) tiltStart = 0;
     else if (!tiltStart) tiltStart = now;
     else if (now - tiltStart >= TILT_HOLD_MS) {
-      armed = false; tiltStart = 0; uprightStart = 0;
+      tiltArmed = false; tiltStart = 0; uprightStart = 0;
       return true;
     }
   } else {
     if (angle > UPRIGHT_ANGLE) uprightStart = 0;
     else if (!uprightStart) uprightStart = now;
-    else if (now - uprightStart >= REARM_MS) armed = true;
+    else if (now - uprightStart >= REARM_MS) tiltArmed = true;
   }
   return false;
 }
