@@ -8,13 +8,15 @@
 enum Tool { TOOL_MENU, TOOL_SOUND, TOOL_PITCH, TOOL_LEVEL };
 Tool tool = TOOL_MENU;
 float pitchHz = 0, heardHz = 0;
+unsigned long singUntil = 0;
 
 // fills out[] with the newest 1024 samples from one mic; returns loudness (RMS)
 float listen(int16_t *out) {
   static int16_t buf[2048];
-  size_t got = i2s.readBytes((char *)buf, sizeof(buf));
-  int n = got / 4;
-  if (n < 1024) return -1;
+  for (int part = 0; part < 4; part++) {
+    if (touchFlag) return -1;  // a finger: deal with that first
+    if (i2s.readBytes((char *)buf + part * 1024, 1024) < 1024) return -1;
+  }
   long mean = 0;
   for (int i = 0; i < 1024; i++) mean += buf[2 * i];
   mean /= 1024;
@@ -99,7 +101,7 @@ void drawPitch() {
     float f = findPitch(s);
     if (f > 0) { heardHz = f; heardAt = millis(); }
   }
-  pitchHz = (millis() - heardAt < 5000) ? heardHz : 0;  // hold the last note
+  pitchHz = (millis() - heardAt < 10000) ? heardHz : 0;  // hold the last note
 
   canvas->fillScreen(COLOR_BG);
   centred(60, "PITCH", 3, COLOR_EYE);
@@ -118,7 +120,8 @@ void drawPitch() {
     canvas->fillRect(231, 262, 4, 36, COLOR_DIM);
     canvas->fillCircle(233 + cents * 14 / 5, 280, 12, c);
     canvas->fillRoundRect(143, 320, 180, 56, 20, COLOR_EYE);
-    centred(348, "SING IT", 3, COLOR_BG);
+    bool singing = (long)(millis() - singUntil) < 0;
+    centred(348, silentMode ? "MUTED" : (singing ? "LA LA!" : "SING IT"), 3, COLOR_BG);
   } else {
     centred(200, "hum, whistle", 3, COLOR_DIM);
     centred(240, "or play a note", 3, COLOR_DIM);
@@ -165,7 +168,7 @@ void toolsBegin() {
 
 void updateTools() {
   static unsigned long last = 0;
-  if (tool != TOOL_MENU && millis() - last >= 60) { last = millis(); drawTool(); }
+  if (tool != TOOL_MENU && !touchFlag && millis() - last >= 60) { last = millis(); drawTool(); }
 }
 
 // returns true when it is time to go back to Idle
@@ -177,7 +180,13 @@ bool toolsTap(int y) {
     tool = (Tool)(row + 1);
     heardHz = 0;
   } else if (tool == TOOL_PITCH && pitchHz > 0 && y > 310 && y < 390) {
-    sweep(pitchHz, pitchHz, 600);  // sings it back (unless Silent is on)
+    // same note, moved up whole octaves so the little speaker can manage it
+    float f = pitchHz;
+    while (f < 500) f *= 2;
+    singUntil = millis() + 900;
+    drawTool();
+    Serial.printf("SING: %.0f Hz\n", f);
+    sweep(f, f, 800);
     return false;
   } else {
     if (tool == TOOL_LEVEL) tiltArmed = false;  // don't doze off while still lying flat
