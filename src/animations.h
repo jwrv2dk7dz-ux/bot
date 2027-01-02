@@ -427,29 +427,58 @@ void drawAnim(unsigned long t) {
       } else eyes(0, 0, 45);
       break;
     }
-    case A_ART: {  // paints a sunset, then admires it
-      bool done = t > 6000;
-      int stroke = min((int)t / 12, 500);
-      int tipX = 140 + (stroke % 186), tipY = 300 + min(stroke / 186, 2) * 34;
-      if (done) eyes(0, -50, 14);  // proud
-      else eyes(constrain((tipX - 233) / 5, -22, 22), -45, 80);
-      canvas->fillRoundRect(128, 268, 210, 140, 8, C_BROWN);  // frame
-      canvas->fillRect(138, 278, 190, 120, C_WHITE);
-      const uint16_t sky[3] = {C_PINK, C_ORANGE, C_BLUE};
-      for (int i = 0; i < 3; i++) {
-        int w = constrain(stroke - i * 166, 0, 166) * 190 / 166;
-        canvas->fillRect(138, 278 + i * 40, w, 40, sky[i]);
+    case A_ART: {  // big curly hair, and a happy little mountain
+      bool done = t > 6200;
+      const uint16_t HAIR = 0x8A22, CURL = 0xAB45, SKY = 0x6DBF, ROCK = 0x6B6D, TREE = 0x1B84;
+      for (int i = 0; i <= 14; i++) {  // the hairdo
+        float r = (160 + i * 220 / 14.0f) * PI / 180;
+        int x = 233 + 145 * cosf(r), y = 190 + 130 * sinf(r);
+        canvas->fillCircle(x, y, 46, HAIR);
+        canvas->drawCircle(x - 8, y - 8, 20, CURL);
+        canvas->drawCircle(x + 14, y + 10, 13, CURL);
       }
-      if (stroke > 250) canvas->fillCircle(233, 352, min((stroke - 250) / 6, 24), C_YELLOW);
-      if (stroke > 400) canvas->fillRect(138, 358, 190, 40, C_BLUE);
-      if (stroke > 430)
-        for (int i = 0; i < 4; i++) canvas->fillRect(213 - i * 6, 364 + i * 8, 40 + i * 12, 3, C_YELLOW);
+      for (int i = 0; i < 5; i++) {
+        canvas->fillCircle(133 + i * 50, 112, 40, HAIR);
+        canvas->drawCircle(133 + i * 50, 106, 19, CURL);
+      }
+
+      int bx = 233, by = 300;  // where the brush is
+      uint16_t paint = SKY;
+      canvas->fillRoundRect(118, 258, 230, 160, 8, C_BROWN);  // frame
+      canvas->fillRect(128, 268, 210, 140, C_WHITE);
+      int sky = min((int)t * 210 / 1500, 210);
+      canvas->fillRect(128, 268, sky, 140, SKY);
+      if (t < 1500) { bx = 128 + sky; by = 300 + (int)(25 * sinf(t / 80.0f)); }
+      if (t > 1500) {  // mountain rises
+        int h = min((int)(t - 1500) / 14, 95);
+        canvas->fillTriangle(138, 380, 228, 380 - h, 318, 380, ROCK);
+        canvas->fillTriangle(232, 380, 292, 380 - h * 2 / 3, 338, 380, COLOR_DIM);
+        bx = 228; by = 380 - h; paint = ROCK;
+      }
+      if (t > 3000) {  // snowy peak
+        canvas->fillTriangle(228, 285, 204, 310, 252, 310, C_WHITE);
+        canvas->fillTriangle(204, 310, 216, 322, 228, 310, C_WHITE);
+        canvas->fillTriangle(228, 310, 240, 322, 252, 310, C_WHITE);
+        bx = 228 + (int)(18 * sinf(t / 90.0f)); by = 305; paint = C_WHITE;
+      }
+      if (t > 3700) {  // lake
+        int w = min((int)(t - 3700) * 210 / 700, 210);
+        canvas->fillRect(128, 378, w, 30, C_BLUE);
+        if (t < 4400) { bx = 128 + w; by = 392; paint = C_BLUE; }
+      }
+      const int treeX[5] = {146, 168, 292, 314, 190};
+      for (int i = 0; i < 5; i++) {  // happy little trees
+        if (t < 4400UL + i * 350) break;
+        int x = treeX[i], base = (i == 4) ? 392 : 384;
+        for (int k = 0; k < 3; k++)
+          canvas->fillTriangle(x - 13 + k * 2, base - k * 11, x, base - 22 - k * 11, x + 13 - k * 2, base - k * 11, TREE);
+        bx = x; by = base - 25; paint = TREE;
+      }
+      if (done) eyes(0, -50, 14);  // proud
+      else eyes(constrain((bx - 233) / 5, -22, 22), -45, 80);
       if (!done) {  // brush
-        int bx = tipX, by = tipY + (int)(8 * sinf(t / 70.0f));
-        canvas->drawLine(bx, by, bx + 55, by + 45, C_BROWN);
-        canvas->drawLine(bx + 1, by, bx + 56, by + 45, C_BROWN);
-        canvas->drawLine(bx + 2, by, bx + 57, by + 45, C_BROWN);
-        canvas->fillCircle(bx, by, 9, sky[min(stroke / 166, 2)]);
+        for (int k = 0; k < 3; k++) canvas->drawLine(bx + k, by, bx + 55 + k, by + 45, C_YELLOW);
+        canvas->fillCircle(bx, by, 9, paint);
       } else if (newStep(1)) { sweep(900, 1500, 90); sweep(1500, 2000, 120); }
       break;
     }
